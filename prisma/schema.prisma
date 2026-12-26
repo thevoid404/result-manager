@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Classroom {
+  id           String    @id @default(cuid())
+  academicYear String
+  name         String
+  section      String
+  groupName    String?
+  settings     Json
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  subjects Subject[]
+  students Student[]
+  exams    Exam[]
+
+  @@index([academicYear])
+}
+
+model Subject {
+  id           String      @id @default(cuid())
+  classroomId  String
+  name         String
+  displayOrder Int
+  isEnabled    Boolean     @default(true)
+  fullMarks    Int         @default(100)
+  passMark     Int         @default(33)
+  passRule     String      @default("combined")
+  components   Json
+
+  classroom   Classroom   @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  markEntries MarkEntry[]
+
+  @@index([classroomId, displayOrder])
+}
+
+model Student {
+  id                 String            @id @default(cuid())
+  classroomId        String
+  roll               Int
+  name               String
+  fatherName         String?
+  motherName         String?
+  status             String            @default("active")
+  leftAfterExamOrder Int?
+  createdAt          DateTime          @default(now())
+
+  classroom   Classroom         @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  markEntries MarkEntry[]
+  examMetas   StudentExamMeta[]
+
+  @@index([classroomId, roll])
+}
+
+model Exam {
+  id                String            @id @default(cuid())
+  classroomId       String
+  name              String
+  order             Int
+  evalLabel         String
+  includeInFinalAvg Boolean           @default(true)
+  totalWorkingDays  Int?
+  resultPublishDate String?
+
+  classroom    Classroom         @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  markEntries  MarkEntry[]
+  studentMetas StudentExamMeta[]
+
+  @@index([classroomId, order])
+}
+
+model MarkEntry {
+  id        String   @id @default(cuid())
+  examId    String
+  studentId String
+  subjectId String
+  scores    Json
+  isAbsent  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, studentId, subjectId])
+  @@index([examId, subjectId])
+  @@index([studentId])
+}
+
+model StudentExamMeta {
+  id            String   @id @default(cuid())
+  examId        String
+  studentId     String
+  daysPresent   Int?
+  teacherRemark String?
+  cardCopied    Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, studentId])
+}
